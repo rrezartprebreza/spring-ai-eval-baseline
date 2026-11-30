@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Opt-in strict baseline checks through `eval.require-baseline` / `EVAL_REQUIRE_BASELINE`, including new case IDs.
+
+### Changed
+- JUnit evaluations now fail on any unexpected trial exception by default and preserve its cause. Use `@EvalTest(failOnError = false)` to deliberately count exceptions as quality failures.
+
 ### Fixed
+- Scope accumulated JUnit reports to the current execution and reject non-positive parallelism.
+- Propagate fatal JVM errors instead of treating them as quality outcomes.
 - Reject invalid thresholds, non-finite costs and prices, negative token counts, and cost overflow.
 - Validate recording structure and prompt identity before replay; keep legacy recordings compatible.
 

@@ -199,7 +199,7 @@ class SupportBotEvalTest {
 
 ## Broken tests
 
-A test where every run throws something other than an assertion error (a missing recording, a wrong setup) fails with that error, so a broken test is not mistaken for a weak model.
+By default, any unexpected exception fails the evaluation with the original cause and prevents baseline updates. Assertions and `EvalTrial.fail` remain quality outcomes. Use `@EvalTest(failOnError = false)` only when exceptions intentionally count as failed trials; if every trial throws, the evaluation still fails.
 
 ## Modes
 
@@ -261,3 +261,9 @@ Issues and pull requests are welcome. Issues labelled [good first issue](https:/
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+## Strict baselines for CI
+
+Use `mvn verify -Deval.require-baseline=true` (or `EVAL_REQUIRE_BASELINE=true`) to fail with `MISSING_BASELINE` whenever an evaluated case has no accepted baseline. This covers both missing files and new case IDs in existing files, for JUnit evaluations and `EvalGate.verify`. The default remains permissive for first-time exploration.
+
+To accept initial results deliberately, run with `-Deval.update-baseline=true`, review the generated baseline, and commit it. The update flag takes precedence over strict baseline checks, but does not suppress unexpected trial errors. Keep that flag out of normal CI runs.

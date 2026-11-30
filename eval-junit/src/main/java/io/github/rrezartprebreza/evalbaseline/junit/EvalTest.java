@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * {@link EvalDataset} to run once per row of a dataset file.
  *
  * <p>After the runs, the pass rate is compared with the class baseline (see {@link EvalBaseline}).
- * The test fails only on a significant drop, a large latency increase or a cost overrun.
+ * The test fails on regressions, unexpected errors, or a missing baseline when strict mode is enabled.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -45,4 +45,11 @@ public @interface EvalTest {
      * under test must then be thread-safe. Replay mode is fast enough without it.
      */
     int parallel() default 1;
+
+    /**
+     * Fail on any unexpected exception, independently of statistical gates. Set false only when
+     * exceptions (for example provider timeouts) intentionally count as failed quality trials.
+     * A run where every trial throws still fails. Assertion failures remain quality outcomes.
+     */
+    boolean failOnError() default true;
 }

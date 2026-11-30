@@ -60,12 +60,12 @@ public final class RegressionCheck {
         }
     }
 
-    public enum Status { OK, NEW, PASS_RATE_DROP, SCORE_DROP, SLOWER, OVER_BUDGET }
+    public enum Status { OK, NEW, MISSING_BASELINE, PASS_RATE_DROP, SCORE_DROP, SLOWER, OVER_BUDGET }
 
     /** Verdict for one case. {@code pValue} is NaN when no test was run. */
     public record Finding(CaseResult current, CaseResult baseline, Status status, double pValue) {
         public boolean failed() {
-            return status == Status.PASS_RATE_DROP || status == Status.SCORE_DROP || status == Status.SLOWER
+            return status == Status.MISSING_BASELINE || status == Status.PASS_RATE_DROP || status == Status.SCORE_DROP || status == Status.SLOWER
                     || status == Status.OVER_BUDGET;
         }
     }

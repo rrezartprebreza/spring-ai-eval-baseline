@@ -63,4 +63,25 @@ class EvalGateTest {
         assertEquals(20, all.runs());
         assertEquals(15, all.passes());
     }
+    @Test
+    void strictModeRejectsMissingBaselineButAllowsExplicitBootstrap(@TempDir Path dir) throws Exception {
+        Path baseline = dir.resolve("baseline.tsv");
+        System.setProperty("eval.require-baseline", "true");
+        System.setProperty("eval.report-dir", dir.resolve("reports").toString());
+        try {
+            AssertionError error = assertThrows(AssertionError.class,
+                    () -> EvalGate.verify("bot", baseline, List.of(r("a", 10, 10)), RegressionCheck.Options.defaults()));
+            assertTrue(error.getMessage().contains("MISSING_BASELINE"));
+            assertTrue(!Files.exists(baseline));
+            assertTrue(Files.readString(dir.resolve("reports/bot.md")).contains("MISSING_BASELINE"));
+            System.setProperty("eval.update-baseline", "true");
+            EvalGate.verify("bot", baseline, List.of(r("a", 10, 10)), RegressionCheck.Options.defaults());
+            System.clearProperty("eval.update-baseline");
+            assertTrue(!EvalGate.verify("bot", baseline, List.of(r("a", 10, 10)), RegressionCheck.Options.defaults()).failed());
+        } finally {
+            System.clearProperty("eval.require-baseline");
+            System.clearProperty("eval.update-baseline");
+            System.clearProperty("eval.report-dir");
+        }
+    }
 }

@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,8 +31,7 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
 
     private static final Object LOCK = new Object();
 
-    /** Findings so far per test class, so the report file lists every case of the class. */
-    private static final Map<Class<?>, List<RegressionCheck.Finding>> FINDINGS = new ConcurrentHashMap<>();
+    private static final ExtensionContext.Namespace REPORTS = ExtensionContext.Namespace.create(EvalExtension.class);
 
     @Override
     public boolean supportsParameter(ParameterContext p, ExtensionContext e) {
@@ -124,17 +122,22 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
                 }
             }
         }
-        // Every run crashed the same way: the test is broken (no recording, wrong setup), not the model.
-        if (errors == total) {
-            throw firstError;
+        // Infrastructure failures must not be silently accepted as model quality or saved as a baseline.
+        if (errors > 0 && (settings.failOnError() || errors == total)) {
+            throw new IllegalStateException("Evaluation " + method.getName() + " had " + errors + "/" + total
+                    + " unexpected trial errors; no baseline was updated. First error: "
+                    + firstError.getClass().getSimpleName() + ": " + firstError.getMessage(), firstError);
         }
 
         String caseId = settings.caseId().isBlank() ? method.getName() : settings.caseId();
         CaseResult result = new CaseResult(caseId, total, passes, CaseResult.p95(millis), cost, scores);
-        check(context.getRequiredTestClass(), result, failedRows);
+        check(context, result, failedRows);
     }
 
     private static List<Plan> plan(Method method, EvalTest settings) {
+        if (settings.parallel() <= 0) {
+            throw new IllegalArgumentException("@EvalTest parallel must be positive on " + method);
+        }
         EvalDataset dataset = method.getAnnotation(EvalDataset.class);
         List<Plan> plans = new ArrayList<>();
         if (dataset == null) {
@@ -187,6 +190,9 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
             Throwable t = wrapped.getCause();
             passed = false;
             reason = t.getMessage();
+            if (t instanceof Error fatal && !(t instanceof AssertionError)) {
+                throw fatal;
+            }
             if (!(t instanceof AssertionError)) {
                 error = t;
             }
@@ -200,7 +206,8 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
         return new Outcome(plan, passed, reason, error, millis, trial.cost() + recorded, trial.scoreValue());
     }
 
-    private static void check(Class<?> testClass, CaseResult result, List<String> failedRows) {
+    private static void check(ExtensionContext context, CaseResult result, List<String> failedRows) {
+        Class<?> testClass = context.getRequiredTestClass();
         EvalBaseline config = testClass.getAnnotation(EvalBaseline.class);
         RegressionCheck.Options options = config == null ? RegressionCheck.Options.defaults()
                 : new RegressionCheck.Options(config.alpha(), config.minDrop(), config.maxLatencyFactor(), config.maxCostPerRun());
@@ -213,8 +220,10 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
         synchronized (LOCK) {
             try {
                 Baseline baseline = Baseline.read(file);
-                single = RegressionCheck.compare(baseline, List.of(result), options);
-                List<RegressionCheck.Finding> all = FINDINGS.computeIfAbsent(testClass, k -> new ArrayList<>());
+                single = EvalGate.applyBaselinePolicy(RegressionCheck.compare(baseline, List.of(result), options));
+                @SuppressWarnings("unchecked")
+                List<RegressionCheck.Finding> all = context.getRoot().getStore(REPORTS)
+                        .getOrComputeIfAbsent(testClass, k -> new ArrayList<RegressionCheck.Finding>(), List.class);
                 all.removeIf(f -> f.current().caseId().equals(result.caseId()));
                 all.addAll(single.findings());
                 EvalGate.writeReport(testClass.getSimpleName(), new RegressionCheck.Report(List.copyOf(all)), update);

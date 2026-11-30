@@ -32,7 +32,7 @@ public final class EvalGate {
                                                 RegressionCheck.Options options) {
         try {
             Baseline baseline = Baseline.read(baselineFile);
-            RegressionCheck.Report report = RegressionCheck.compare(baseline, results, options);
+            RegressionCheck.Report report = applyBaselinePolicy(RegressionCheck.compare(baseline, results, options));
             boolean update = updateBaseline();
             writeReport(name, report, update);
             if (update) {
@@ -60,6 +60,16 @@ public final class EvalGate {
             map.put(r.caseId(), r);
         }
         return Baseline.of(map.values());
+    }
+
+    /** In strict mode, every evaluated case needs an accepted baseline unless updating it. */
+    public static RegressionCheck.Report applyBaselinePolicy(RegressionCheck.Report report) {
+        if (!Boolean.parseBoolean(setting("eval.require-baseline", "false")) || updateBaseline()) {
+            return report;
+        }
+        return new RegressionCheck.Report(report.findings().stream().map(f ->
+                f.baseline() == null ? new RegressionCheck.Finding(f.current(), null,
+                        RegressionCheck.Status.MISSING_BASELINE, f.pValue()) : f).toList());
     }
 
     public static boolean updateBaseline() {
