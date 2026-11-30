@@ -50,3 +50,7 @@ refundAnswerMentionsThe30DayLimit	10	9	-1	0.0
 ```
 
 From 0.2.0, files with scores have three more columns: `scoreCount`, `scoreSum`, `scoreSumSq`. Five-column files stay valid.
+
+## Input validation
+
+Invalid configuration fails with `IllegalArgumentException`: `alpha` must be finite and strictly between 0 and 1, and `minDrop` must be between 0 and 1 inclusive. Latency factors and cost limits must be finite and non-negative; zero disables those gates. Costs and token prices must be finite and non-negative, and token counts cannot be negative. Cost accumulation rejects overflow. Latency is non-negative, or `-1` when unmeasured.

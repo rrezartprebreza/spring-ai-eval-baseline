@@ -24,6 +24,21 @@ public final class RegressionCheck {
      * @param maxCostPerRun       fail when cost per run is above this; 0 turns it off
      */
     public record Options(double alpha, double minDrop, double maxLatencyFactor, double maxCostPerRun) {
+        public Options {
+            if (!Double.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
+                throw new IllegalArgumentException("alpha must be finite and between 0 and 1 (exclusive)");
+            }
+            if (!Double.isFinite(minDrop) || minDrop < 0 || minDrop > 1) {
+                throw new IllegalArgumentException("minDrop must be finite and between 0 and 1");
+            }
+            if (!Double.isFinite(maxLatencyFactor) || maxLatencyFactor < 0) {
+                throw new IllegalArgumentException("maxLatencyFactor must be finite and non-negative; 0 disables it");
+            }
+            if (!Double.isFinite(maxCostPerRun) || maxCostPerRun < 0) {
+                throw new IllegalArgumentException("maxCostPerRun must be finite and non-negative; 0 disables it");
+            }
+        }
+
         public static Options defaults() {
             return new Options(0.05, 0.10, 1.5, 0);
         }

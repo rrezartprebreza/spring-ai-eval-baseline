@@ -16,12 +16,16 @@ public final class CostRecorder {
 
     /** Adds to the cost of the run in progress on this thread. */
     public static void add(double amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("cost must not be negative");
+        if (!Double.isFinite(amount) || amount < 0) {
+            throw new IllegalArgumentException("cost must be finite and non-negative");
         }
         double[] total = CURRENT.get();
         if (total != null) {
-            total[0] += amount;
+            double next = total[0] + amount;
+            if (!Double.isFinite(next)) {
+                throw new IllegalArgumentException("total cost overflow");
+            }
+            total[0] = next;
         }
     }
 

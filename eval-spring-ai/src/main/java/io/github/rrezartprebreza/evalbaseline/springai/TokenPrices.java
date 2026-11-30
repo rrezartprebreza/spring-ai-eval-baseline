@@ -7,8 +7,9 @@ package io.github.rrezartprebreza.evalbaseline.springai;
 public record TokenPrices(double inputPerMillion, double outputPerMillion) {
 
     public TokenPrices {
-        if (inputPerMillion < 0 || outputPerMillion < 0) {
-            throw new IllegalArgumentException("prices must not be negative");
+        if (!Double.isFinite(inputPerMillion) || !Double.isFinite(outputPerMillion)
+                || inputPerMillion < 0 || outputPerMillion < 0) {
+            throw new IllegalArgumentException("prices must be finite and non-negative");
         }
     }
 
@@ -18,8 +19,15 @@ public record TokenPrices(double inputPerMillion, double outputPerMillion) {
 
     /** Cost of one answer; missing counts count as zero. */
     public double cost(Integer promptTokens, Integer completionTokens) {
+        if ((promptTokens != null && promptTokens < 0) || (completionTokens != null && completionTokens < 0)) {
+            throw new IllegalArgumentException("token counts must not be negative");
+        }
         double in = promptTokens == null ? 0 : promptTokens;
         double out = completionTokens == null ? 0 : completionTokens;
-        return (in * inputPerMillion + out * outputPerMillion) / 1_000_000;
+        double cost = (in / 1_000_000) * inputPerMillion + (out / 1_000_000) * outputPerMillion;
+        if (!Double.isFinite(cost)) {
+            throw new IllegalArgumentException("token cost overflow");
+        }
+        return cost;
     }
 }

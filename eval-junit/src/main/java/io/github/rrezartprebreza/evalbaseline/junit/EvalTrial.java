@@ -31,10 +31,14 @@ public final class EvalTrial {
 
     /** Adds to the cost of this run, in your own unit (for example USD). */
     public void addCost(double amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("cost must not be negative");
+        if (!Double.isFinite(amount) || amount < 0) {
+            throw new IllegalArgumentException("cost must be finite and non-negative");
         }
-        cost += amount;
+        double next = cost + amount;
+        if (!Double.isFinite(next)) {
+            throw new IllegalArgumentException("total cost overflow");
+        }
+        cost = next;
     }
 
     /**

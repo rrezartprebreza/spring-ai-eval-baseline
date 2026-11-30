@@ -131,6 +131,9 @@ public class RecordingChatModel implements ChatModel {
             throw new IllegalStateException(missingMessage(key, file));
         }
         Cassette cassette = read(file);
+        if (!key.equals(cassette.prompt())) {
+            throw new IllegalStateException("Recording " + file + " does not match the requested prompt");
+        }
         List<String> answers = cassette.responses();
         if (answers == null || answers.isEmpty()) {
             throw new IllegalStateException("Recording " + file + " holds no answers");
@@ -243,7 +246,23 @@ public class RecordingChatModel implements ChatModel {
 
     private Cassette read(Path file) {
         try {
-            return json.readValue(file.toFile(), Cassette.class);
+            Cassette cassette = json.readValue(file.toFile(), Cassette.class);
+            if (cassette == null || cassette.prompt() == null || cassette.responses() == null
+                    || cassette.responses().isEmpty() || cassette.responses().stream().anyMatch(java.util.Objects::isNull)) {
+                throw new IOException("recording needs a prompt and a non-empty list of non-null responses");
+            }
+            if (cassette.usages() != null) {
+                if (cassette.usages().size() != cassette.responses().size()) {
+                    throw new IOException("token usage count must match response count");
+                }
+                for (TokenUsage usage : cassette.usages()) {
+                    if (usage != null && ((usage.promptTokens() != null && usage.promptTokens() < 0)
+                            || (usage.completionTokens() != null && usage.completionTokens() < 0))) {
+                        throw new IOException("token counts must not be negative");
+                    }
+                }
+            }
+            return cassette;
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read recording " + file, e);
         }

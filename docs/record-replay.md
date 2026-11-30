@@ -50,3 +50,9 @@ With `@EvalBaseline(maxCostPerRun = 0.002)` a test fails with `OVER_BUDGET` when
 ## Privacy
 
 Prompts are stored in plain text. Never record personal or confidential data; use synthetic cases.
+
+## Recording integrity
+
+Replay validates the stored prompt against the requested prompt and rejects malformed recordings with the file path in the error. Responses must be non-null and non-empty as a list (an empty answer string is allowed). If token usages are present, there must be one entry per answer and token counts cannot be negative. Older recordings without usage data remain supported.
+
+Replay cycles through the recorded answers when trials outnumber recordings. Repeating those answers does not add independent model samples: use fresh live recordings when evaluating model variability or statistical significance.

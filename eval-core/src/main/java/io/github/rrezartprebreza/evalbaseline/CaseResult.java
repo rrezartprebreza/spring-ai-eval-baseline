@@ -23,11 +23,17 @@ public record CaseResult(String caseId, int runs, int passes, long p95Millis, do
         if (caseId == null || caseId.isBlank()) {
             throw new IllegalArgumentException("caseId is required");
         }
-        if (caseId.contains("\t") || caseId.contains("\n")) {
+        if (caseId.contains("\t") || caseId.contains("\n") || caseId.contains("\r")) {
             throw new IllegalArgumentException("caseId must not contain tabs or line breaks");
         }
         if (runs <= 0 || passes < 0 || passes > runs) {
             throw new IllegalArgumentException("need runs > 0 and 0 <= passes <= runs");
+        }
+        if (p95Millis < -1) {
+            throw new IllegalArgumentException("p95Millis must be -1 (unmeasured) or non-negative");
+        }
+        if (!Double.isFinite(totalCost) || totalCost < 0) {
+            throw new IllegalArgumentException("totalCost must be finite and non-negative");
         }
         if (scores == null) {
             scores = ScoreStats.NONE;

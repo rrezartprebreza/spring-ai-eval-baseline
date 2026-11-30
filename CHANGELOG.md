@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- Reject invalid thresholds, non-finite costs and prices, negative token counts, and cost overflow.
+- Validate recording structure and prompt identity before replay; keep legacy recordings compatible.
+
 ### Added
 - Datasets can be a JSON array file (`.json`).
 - `ModelComparison.writeReport` saves the comparison table to the report folder.
