@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Dataset provenance
+- Report exact-byte SHA-256 fingerprints, row counts, and optional dataset source/version labels.
+- Add `Datasets.readSnapshot` and optional `@EvalDataset(sha256 = "...")` pinning before trials run.
+
 ### Added
 - Opt-in strict baseline checks through `eval.require-baseline` / `EVAL_REQUIRE_BASELINE`, including new case IDs.
 

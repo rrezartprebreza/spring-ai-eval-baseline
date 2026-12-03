@@ -32,6 +32,10 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
     private static final Object LOCK = new Object();
 
     private static final ExtensionContext.Namespace REPORTS = ExtensionContext.Namespace.create(EvalExtension.class);
+    private static final ExtensionContext.Namespace PROVENANCE = ExtensionContext.Namespace.create(EvalExtension.class, "provenance");
+
+    private record Batch(List<Plan> plans, Datasets.Snapshot dataset) { }
+
 
     @Override
     public boolean supportsParameter(ParameterContext p, ExtensionContext e) {
@@ -66,7 +70,8 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
             return;
         }
         invocation.skip();
-        List<Plan> plans = plan(method, settings);
+        Batch batch = plan(method, settings);
+        List<Plan> plans = batch.plans();
         method.setAccessible(true);
         Object target = ctx.getTarget().orElse(null);
         List<Object> resolved = ctx.getArguments();
@@ -131,10 +136,10 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
 
         String caseId = settings.caseId().isBlank() ? method.getName() : settings.caseId();
         CaseResult result = new CaseResult(caseId, total, passes, CaseResult.p95(millis), cost, scores);
-        check(context, result, failedRows);
+        check(context, result, failedRows, batch.dataset());
     }
 
-    private static List<Plan> plan(Method method, EvalTest settings) {
+    private static Batch plan(Method method, EvalTest settings) {
         if (settings.parallel() <= 0) {
             throw new IllegalArgumentException("@EvalTest parallel must be positive on " + method);
         }
@@ -147,23 +152,24 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
             for (int i = 0; i < settings.runs(); i++) {
                 plans.add(new Plan(i, null));
             }
-            return plans;
+            return new Batch(plans, null);
         }
         if (dataset.repeat() <= 0) {
             throw new IllegalArgumentException("@EvalDataset repeat must be positive on " + method);
         }
-        List<EvalCase> rows;
+        Datasets.Snapshot snapshot;
         try {
-            rows = Datasets.read(Path.of(dataset.value()));
+            snapshot = Datasets.readSnapshot(Path.of(dataset.value()));
+            if (!dataset.sha256().isEmpty()) snapshot.verifySha256(dataset.sha256());
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read dataset for " + method.getName() + ": " + e.getMessage(), e);
         }
-        for (EvalCase row : rows) {
+        for (EvalCase row : snapshot.cases()) {
             for (int r = 0; r < dataset.repeat(); r++) {
                 plans.add(new Plan(plans.size(), row));
             }
         }
-        return plans;
+        return new Batch(plans, snapshot);
     }
 
     private static Outcome runOnce(Method method, Object target, List<Object> resolved, Plan plan, int total) {
@@ -206,7 +212,7 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
         return new Outcome(plan, passed, reason, error, millis, trial.cost() + recorded, trial.scoreValue());
     }
 
-    private static void check(ExtensionContext context, CaseResult result, List<String> failedRows) {
+    private static void check(ExtensionContext context, CaseResult result, List<String> failedRows, Datasets.Snapshot dataset) {
         Class<?> testClass = context.getRequiredTestClass();
         EvalBaseline config = testClass.getAnnotation(EvalBaseline.class);
         RegressionCheck.Options options = config == null ? RegressionCheck.Options.defaults()
@@ -226,7 +232,18 @@ public class EvalExtension implements InvocationInterceptor, ParameterResolver {
                         .getOrComputeIfAbsent(testClass, k -> new ArrayList<RegressionCheck.Finding>(), List.class);
                 all.removeIf(f -> f.current().caseId().equals(result.caseId()));
                 all.addAll(single.findings());
-                EvalGate.writeReport(testClass.getSimpleName(), new RegressionCheck.Report(List.copyOf(all)), update);
+                @SuppressWarnings("unchecked")
+                Map<String, String> provenance = context.getRoot().getStore(PROVENANCE)
+                        .getOrComputeIfAbsent(testClass, k -> new java.util.LinkedHashMap<String, String>(), Map.class);
+                if (dataset != null) {
+                    EvalDataset annotation = context.getRequiredTestMethod().getAnnotation(EvalDataset.class);
+                    provenance.put(result.caseId(), "##### " + context.getRequiredTestMethod().getName() + "\n\n"
+                            + dataset.toMarkdown(annotation.source(), annotation.version()));
+                }
+                String metadata = provenance.isEmpty() ? "" : "\n#### Dataset provenance\n\n"
+                        + String.join("\n", provenance.values())
+                        + "\nHashes identify file bytes. Source references are supplied by the author; they do not verify answer accuracy.\n";
+                EvalGate.writeReport(testClass.getSimpleName(), new RegressionCheck.Report(List.copyOf(all)), update, metadata);
                 if (update) {
                     EvalGate.merge(baseline, List.of(result)).write(file);
                 }

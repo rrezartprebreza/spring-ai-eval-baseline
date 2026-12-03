@@ -32,8 +32,62 @@ public final class Datasets {
     }
 
     public static List<EvalCase> read(Path file) throws IOException {
+        return readSnapshot(file).cases();
+    }
+
+    /** Read and fingerprint the same bytes, so the digest identifies the actual parsed input. */
+    public static Snapshot readSnapshot(Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        String text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        String digest;
+        try {
+            digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+        return new Snapshot(file.toString(), digest, parse(file, text));
+    }
+
+    /** Dataset contents and their exact-byte SHA-256; source references are user-supplied metadata. */
+    public record Snapshot(String path, String sha256, List<EvalCase> cases) {
+        public Snapshot {
+            cases = List.copyOf(cases);
+        }
+
+        /** Fail before evaluation if a pinned dataset differs, including whitespace or line endings. */
+        public void verifySha256(String expected) {
+            if (!expected.matches("[0-9a-fA-F]{64}")) {
+                throw new IllegalArgumentException("Expected dataset SHA-256 must contain 64 hexadecimal characters");
+            }
+            if (!sha256.equalsIgnoreCase(expected)) {
+                throw new IllegalArgumentException("Dataset SHA-256 mismatch for " + path
+                        + ": expected " + expected + ", actual " + sha256);
+            }
+        }
+
+        /** A report table; does not fetch or verify the source reference. */
+        public String toMarkdown(String source, String version) {
+            return "| Dataset | SHA-256 | Rows | Source reference | Version |\n"
+                    + "| --- | --- | --- | --- | --- |\n"
+                    + "| " + escape(path) + " | " + sha256 + " | " + cases.size() + " | "
+                    + escape(source) + " | " + escape(version) + " |\n";
+        }
+
+        private static String escape(String value) {
+            if (value == null || value.isBlank()) return "–";
+            // Render metadata as text, not active Markdown/HTML supplied by a dataset author.
+            StringBuilder out = new StringBuilder();
+            for (char ch : value.toCharArray()) {
+                if (Character.isISOControl(ch)) out.append(' ');
+                else if (Character.isLetterOrDigit(ch) || " /:.-_".indexOf(ch) >= 0) out.append(ch);
+                else out.append("&#").append((int) ch).append(';');
+            }
+            return out.toString();
+        }
+    }
+
+    private static List<EvalCase> parse(Path file, String text) throws IOException {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        String text = Files.readString(file, StandardCharsets.UTF_8);
         if (!text.isEmpty() && text.charAt(0) == '﻿') {
             text = text.substring(1);
         }
