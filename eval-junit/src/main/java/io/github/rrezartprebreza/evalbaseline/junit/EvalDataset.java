@@ -32,4 +32,13 @@ public @interface EvalDataset {
 
     /** How many times to run each row, for models that answer differently each time. */
     int repeat() default 1;
+
+    /** Optional source URL or reference, recorded as metadata only; never fetched. */
+    String source() default "";
+
+    /** Optional human-readable dataset version. */
+    String version() default "";
+
+    /** Optional expected SHA-256 of the exact file bytes; mismatch fails before any trials run. */
+    String sha256() default "";
 }

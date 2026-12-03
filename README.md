@@ -267,3 +267,5 @@ MIT. See [LICENSE](LICENSE).
 Use `mvn verify -Deval.require-baseline=true` (or `EVAL_REQUIRE_BASELINE=true`) to fail with `MISSING_BASELINE` whenever an evaluated case has no accepted baseline. This covers both missing files and new case IDs in existing files, for JUnit evaluations and `EvalGate.verify`. The default remains permissive for first-time exploration.
 
 To accept initial results deliberately, run with `-Deval.update-baseline=true`, review the generated baseline, and commit it. The update flag takes precedence over strict baseline checks, but does not suppress unexpected trial errors. Keep that flag out of normal CI runs.
+
+Dataset reports now include exact-byte SHA-256 fingerprints, with optional source/version metadata and hash pinning (unreleased). See [dataset provenance](docs/datasets-and-scores.md#dataset-provenance-unreleased).

@@ -95,10 +95,15 @@ public final class EvalGate {
 
     /** Writes {@code <report-dir>/<name>.md}, replacing an older report of the same name. */
     public static void writeReport(String name, RegressionCheck.Report report, boolean update) throws IOException {
+        writeReport(name, report, update, "");
+    }
+
+    /** Writes a report with additional Markdown metadata, such as dataset provenance. */
+    public static void writeReport(String name, RegressionCheck.Report report, boolean update, String metadata) throws IOException {
         Path dir = reportDir();
         Files.createDirectories(dir);
         String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
-        String body = "### " + name + (update ? " (baseline updated)" : "") + "\n\n" + report.toMarkdown();
+        String body = "### " + name + (update ? " (baseline updated)" : "") + "\n\n" + report.toMarkdown() + metadata;
         Files.writeString(dir.resolve(safe + ".md"), body, StandardCharsets.UTF_8);
     }
 }

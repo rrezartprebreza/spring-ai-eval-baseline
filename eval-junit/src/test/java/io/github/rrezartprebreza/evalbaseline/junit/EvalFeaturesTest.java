@@ -45,10 +45,19 @@ class EvalFeaturesTest {
     /** Each row twice. */
     static class CapitalsRepeated {
         @EvalTest
-        @EvalDataset(value = "src/test/resources/capitals.jsonl", repeat = 2)
+        @EvalDataset(value = "src/test/resources/capitals.jsonl", repeat = 2,
+                source = "https://example.org/capitals", version = "2026-12",
+                sha256 = "debfda22c602eab6c046722ea178d6b05c63069d2d73a804e7d7542abad4e281")
         void knowsTheCapital(EvalCase c) {
             CALLS.incrementAndGet();
         }
+    }
+
+    static class WrongDatasetHash {
+        @EvalTest
+        @EvalDataset(value = "src/test/resources/capitals.jsonl",
+                sha256 = "0000000000000000000000000000000000000000000000000000000000000000")
+        void blocked(EvalCase c) { CALLS.incrementAndGet(); }
     }
 
     /** Scores instead of pass/fail. */
@@ -117,6 +126,7 @@ class EvalFeaturesTest {
         String message = failure(events).getMessage();
         assertTrue(message.contains("Failed rows (1)"), message);
         assertTrue(message.contains("- spain"), message);
+        assertTrue(java.nio.file.Files.readString(dir.resolve("reports/Capitals.md")).contains("Dataset provenance"));
     }
 
     @Test
@@ -147,5 +157,24 @@ class EvalFeaturesTest {
         run(Parallel.class).assertStatistics(s -> s.succeeded(1));
         assertEquals(8, CALLS.get());
         assertTrue(THREADS.size() > 1, "threads: " + THREADS);
+    }
+    @Test
+    void reportsDatasetHashSourceVersionAndUniqueRowCount() throws Exception {
+        run(CapitalsRepeated.class).assertStatistics(s -> s.succeeded(1));
+        String report = java.nio.file.Files.readString(dir.resolve("reports/CapitalsRepeated.md"));
+        var snapshot = io.github.rrezartprebreza.evalbaseline.Datasets.readSnapshot(Path.of("src/test/resources/capitals.jsonl"));
+        assertTrue(report.contains(snapshot.sha256()));
+        assertTrue(report.contains("| 4 | https://example.org/capitals | 2026-12 |"));
+        assertEquals(8, CALLS.get());
+    }
+
+    @Test
+    void mismatchedHashStopsBeforeTrialsAndBaselineUpdate() {
+        System.setProperty("eval.update-baseline", "true");
+        Events events = run(WrongDatasetHash.class);
+        events.assertStatistics(s -> s.failed(1));
+        assertTrue(failure(events).getMessage().contains("SHA-256 mismatch"));
+        assertEquals(0, CALLS.get());
+        assertTrue(!java.nio.file.Files.exists(dir.resolve("baselines/WrongDatasetHash.tsv")));
     }
 }

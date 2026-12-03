@@ -43,3 +43,32 @@ The baseline file stores the count, sum and sum of squares of the scores. A test
 ## Without JUnit
 
 `Datasets.read(path)` returns the `EvalCase` list, and `RepeatedRunner.run(id, runs, () -> Trial.scored(0.8))` gives a `CaseResult` you can pass to `EvalGate.verify`.
+
+## Dataset provenance (unreleased)
+
+Every JUnit dataset evaluation includes a SHA-256 fingerprint and row count in its Markdown report. The fingerprint covers the exact bytes read for parsing, including whitespace, encoding markers and line endings. Repeats do not inflate the reported dataset row count.
+
+Add optional source and version labels:
+
+```java
+@EvalTest
+@EvalDataset(value = "src/test/resources/refund-questions.jsonl",
+    source = "https://example.org/refund-policy",
+    version = "2026-12")
+void answersRefundQuestions(EvalCase c) {
+    assertThat(bot.answer(c.get("question"))).contains(c.get("mustMention"));
+}
+```
+
+To pin a reviewed dataset, copy its 64-character digest from the report into the annotation's `sha256` attribute. A mismatch or invalid digest fails before trials execute, including when updating baselines. To accept an intentional dataset change, review the file and update the pinned digest explicitly. Existing annotations remain valid without pinning.
+
+Without JUnit:
+
+```java
+var snapshot = Datasets.readSnapshot(path);
+snapshot.verifySha256(expectedDigest);
+List<EvalCase> cases = snapshot.cases();
+String metadata = snapshot.toMarkdown("https://example.org/refund-policy", "2026-12");
+```
+
+A digest helps detect changed dataset bytes; it does not prove that the dataset is truthful or that an answer is correct. Source references and versions are author-supplied labels, rendered as text and never fetched. The hash covers the local dataset, not the remote document. This feature does not automatically compare dataset hashes against historical baselines; pinning provides that check against an explicitly supplied digest. Keep sensitive information out of source labels because reports may be shared in CI.
