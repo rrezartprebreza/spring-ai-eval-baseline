@@ -22,6 +22,7 @@ void answersRefundQuestions(EvalCase c) {
 ```
 
 - **Formats:** JSONL (one object per line; `//` lines are comments), a `.json` file holding one array of objects, and CSV with a header row. Quoted CSV fields may hold commas, quotes (`""`) and line breaks. Nested JSON values arrive as JSON text.
+- **CSV comments:** blank lines and lines starting with `#` after optional spaces or tabs are skipped outside quoted fields, including before the header. A `#` in a quoted field (including multiline fields) or in the middle of a value stays literal.
 - **Ids:** an `id` column names each case; otherwise cases are `row-1`, `row-2`, ...
 - **Reading values:** `c.get("name")` throws on a missing column, listing the columns, so typos fail loudly. `getInt`, `getDouble`, `getBoolean` and `find` are there too.
 - **Repeats:** `@EvalDataset(value = "...", repeat = 5)` runs each row five times, for models that answer differently each time.

@@ -88,9 +88,9 @@ public final class RegressionCheck {
                 CaseResult c = f.current();
                 Interval ci = c.interval();
                 sb.append("| ").append(c.caseId())
-                        .append(" | ").append(pct(c.passRate())).append(" (").append(pct(ci.low())).append("–")
+                        .append(" | ").append(rate(c)).append(" (").append(pct(ci.low())).append("–")
                         .append(pct(ci.high())).append(") ")
-                        .append(" | ").append(f.baseline() == null ? "–" : pct(f.baseline().passRate()))
+                        .append(" | ").append(f.baseline() == null ? "–" : rate(f.baseline()))
                         .append(" | ").append(Double.isNaN(f.pValue()) ? "–" : String.format(Locale.ROOT, "%.3f", f.pValue()));
                 if (scores) {
                     sb.append(" | ").append(score(c.scores()))
@@ -100,6 +100,10 @@ public final class RegressionCheck {
                         .append(" | ").append(f.status()).append(" |\n");
             }
             return sb.toString();
+        }
+
+        private static String rate(CaseResult result) {
+            return pct(result.passRate()) + " (" + result.passes() + "/" + result.runs() + ")";
         }
 
         private static String pct(double v) {

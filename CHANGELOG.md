@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Issue fixes
+- Allow CSV comment lines outside quoted fields and leading blank lines (#7).
+- Show passed/total counts in current and baseline report cells without changing columns (#8).
+- Document a scheduled/manual live-evaluation workflow with summaries and report artifacts (#9).
+
 ### Dataset provenance
 - Report exact-byte SHA-256 fingerprints, row counts, and optional dataset source/version labels.
 - Add `Datasets.readSnapshot` and optional `@EvalDataset(sha256 = "...")` pinning before trials run.

@@ -20,7 +20,8 @@ import java.util.Set;
  *       and booleans become text; nested arrays and objects are kept as JSON text.</li>
  *   <li><b>JSON</b> ({@code .json}): one array of flat objects, in the same form as JSONL rows.</li>
  *   <li><b>CSV</b> ({@code .csv}): a header row, then one row per case. Fields may be quoted with
- *       {@code "}, and a quoted field may contain commas, quotes ({@code ""}) and line breaks.</li>
+ *       {@code "}, and a quoted field may contain commas, quotes ({@code ""}) and line breaks.
+ *       Blank lines and lines starting with {@code #} after spaces or tabs are skipped outside quoted fields.</li>
  * </ul>
  *
  * A column named {@code id} gives the case id; otherwise cases are named {@code row-1},
@@ -145,6 +146,7 @@ public final class Datasets {
 
     static List<EvalCase> readCsv(String text, Path file) throws IOException {
         List<List<String>> rows = csvRows(text, file);
+        rows.removeIf(row -> row.size() == 1 && row.getFirst().isBlank());
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -179,6 +181,16 @@ public final class Datasets {
         boolean quoted = false;
         boolean any = false;
         for (int i = 0; i < text.length(); i++) {
+            // A comment starts only at a physical line boundary outside a quoted field.
+            if (!quoted && (i == 0 || text.charAt(i - 1) == '\n' || text.charAt(i - 1) == '\r')) {
+                int start = i;
+                while (start < text.length() && (text.charAt(start) == ' ' || text.charAt(start) == '\t')) start++;
+                if (start < text.length() && text.charAt(start) == '#') {
+                    while (start < text.length() && text.charAt(start) != '\n' && text.charAt(start) != '\r') start++;
+                    i = start - 1;
+                    continue;
+                }
+            }
             char ch = text.charAt(i);
             any = true;
             if (quoted) {

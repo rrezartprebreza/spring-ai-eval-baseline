@@ -59,7 +59,7 @@ Write the method like any JUnit test: a run passes when the method returns and f
 
 | Case | Pass rate (95% CI) | Baseline | p | p95 ms | Status |
 | --- | --- | --- | --- | --- | --- |
-| mentionsThe30DayLimit | 50% (24%–76%) | 100% | 0.016 | – | PASS_RATE_DROP |
+| mentionsThe30DayLimit | 50% (5/10) (24%–76%) | 100% (10/10) | 0.016 | – | PASS_RATE_DROP |
 
 If the change is intended, run with `-Deval.update-baseline=true` and commit the new baseline, so reviewers see it.
 
