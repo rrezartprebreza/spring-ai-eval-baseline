@@ -97,4 +97,15 @@ class RegressionCheckTest {
         assertEquals(2, result.passes());
         assertEquals(0.03, result.totalCost(), 1e-9);
     }
+    @Test
+    void reportShowsCountsForCurrentBaselineAndNewCasesWithoutAddingColumns() {
+        var base = Baseline.of(List.of(r("known", 10, 10, -1)));
+        String report = RegressionCheck.compare(base,
+                List.of(r("known", 10, 9, -1), r("new", 100, 90, -1)), Options.defaults()).toMarkdown();
+        assertTrue(report.contains("| known | 90% (9/10) (60%–98%)  | 100% (10/10) |"), report);
+        assertTrue(report.contains("| new | 90% (90/100) (83%–94%)  | – |"), report);
+        for (String line : report.lines().filter(l -> l.startsWith("|")).toList()) {
+            assertEquals(7, line.chars().filter(ch -> ch == '|').count(), line);
+        }
+    }
 }

@@ -109,4 +109,25 @@ class DatasetsTest {
         e = assertThrows(IOException.class, () -> Datasets.read(object));
         assertEquals(true, e.getMessage().contains("array of objects"), e.getMessage());
     }
+    @Test
+    void csvCommentsAndBlanksWorkBeforeHeaderBetweenRowsAndAtEnd(@TempDir Path dir) throws Exception {
+        for (String newline : List.of("\n", "\r\n", "\r")) {
+            Path file = dir.resolve("comments.csv");
+            Files.writeString(file, String.join(newline, "", "  # before header", "id,text", "one,first",
+                    "\t # ignored,even with comma and \"unclosed quote", "", "two,second", "# trailing"));
+            var rows = Datasets.read(file);
+            assertEquals(List.of("one", "two"), rows.stream().map(EvalCase::id).toList());
+        }
+    }
+
+    @Test
+    void csvHashesInsideValuesAndQuotedMultilineFieldsAreLiteral(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("hashes.csv");
+        Files.writeString(file, "id,text\n\"#one\",\"# literal\"\ntwo,value#middle\nthree,\"line one\n  # still content\"\n");
+        var rows = Datasets.read(file);
+        assertEquals("#one", rows.get(0).id());
+        assertEquals("# literal", rows.get(0).get("text"));
+        assertEquals("value#middle", rows.get(1).get("text"));
+        assertEquals("line one\n  # still content", rows.get(2).get("text"));
+    }
 }

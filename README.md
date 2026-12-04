@@ -71,7 +71,7 @@ Write the method like any JUnit test. Each run passes when it returns and fails 
 
 | Case | Pass rate (95% CI) | Baseline | p | p95 ms | Status |
 | --- | --- | --- | --- | --- | --- |
-| refundAnswerMentionsThe30DayLimit | 50% (24%–76%) | 100% | 0.016 | 1840 | PASS_RATE_DROP |
+| refundAnswerMentionsThe30DayLimit | 50% (5/10) (24%–76%) | 100% (10/10) | 0.016 | 1840 | PASS_RATE_DROP |
 
 If the change is intended, run with `-Deval.update-baseline=true` and commit the new baseline, so the change shows up in code review.
 
@@ -202,6 +202,8 @@ class SupportBotEvalTest {
 By default, any unexpected exception fails the evaluation with the original cause and prevents baseline updates. Assertions and `EvalTrial.fail` remain quality outcomes. Use `@EvalTest(failOnError = false)` only when exceptions intentionally count as failed trials; if every trial throws, the evaluation still fails.
 
 ## Modes
+
+For scheduled provider checks, see the [nightly live evaluation workflow](docs/record-replay.md#nightly-live-evaluations).
 
 | Mode | Calls the model | Cost | Use it for |
 | --- | --- | --- | --- |
